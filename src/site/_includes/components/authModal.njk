@@ -1,0 +1,137 @@
+{# Modal de autenticação client-side. Intercepta cliques em links de projetos
+   privados, DESFOCA a página atual (que continua visível) e mostra o prompt por
+   cima — sem carregar/revelar o conteúdo privado antes do desbloqueio.
+   Estilo herda as variáveis do tema Obsidian (AnuPpuccin) da própria página. #}
+<div id="lamia-auth-overlay" class="lamia-auth-overlay" aria-hidden="true">
+  <div class="lamia-auth-card" role="dialog" aria-modal="true" aria-labelledby="lamia-auth-title">
+    <div class="lamia-auth-lock" aria-hidden="true"><i data-lucide="lock"></i></div>
+    <h2 id="lamia-auth-title">Área protegida</h2>
+    <p class="lamia-auth-sub">Informe a senha do projeto <span id="lamia-auth-proj"></span>.</p>
+    <p id="lamia-auth-err" class="lamia-auth-err" role="alert" hidden></p>
+    <form id="lamia-auth-form" autocomplete="off">
+      <label for="lamia-auth-pw">Senha</label>
+      <input id="lamia-auth-pw" type="password" autocomplete="current-password" required>
+      <input type="hidden" id="lamia-auth-key">
+      <input type="hidden" id="lamia-auth-next">
+      <div class="lamia-auth-actions">
+        <button type="button" id="lamia-auth-cancel" class="lamia-auth-btn ghost">Cancelar</button>
+        <button type="submit" class="lamia-auth-btn primary">Entrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="lamia-access-badge" class="lamia-access-badge" title="Projetos desbloqueados nesta sessão">
+  Nível de acesso: <span id="lamia-access-level">Público</span>
+</div>
+<button id="lamia-ft-toggle" class="dg-sidebar-toggle ft" title="Colapsar/expandir a árvore de arquivos" aria-label="alternar menu esquerdo"><i data-lucide="panel-left"></i></button>
+<button id="lamia-rs-toggle" class="dg-sidebar-toggle rs" title="Colapsar/expandir o painel lateral" aria-label="alternar menu direito"><i data-lucide="panel-right"></i></button>
+<script>
+(function () {
+  var PRIVATE = {{ authProjects | dump | safe }};
+  function norm(p) { try { p = decodeURIComponent(p); } catch (e) {} return "/" + String(p).replace(/^\/+/, "").replace(/\/+$/, ""); }
+  function projForPath(pathname) {
+    var n = norm(pathname);
+    if (n.indexOf("/img/user/") === 0) n = "/" + n.slice("/img/user/".length);
+    for (var i = 0; i < PRIVATE.length; i++) {
+      var np = norm(PRIVATE[i].prefix);
+      if (n === np || n.indexOf(np + "/") === 0) return PRIVATE[i];
+    }
+    return null;
+  }
+  function unlocked() {
+    var m = document.cookie.match(/(?:^|;\s*)lamia_hint=([^;]*)/);
+    var out = {};
+    if (m) decodeURIComponent(m[1]).split(",").forEach(function (k) { if (k) out[k] = 1; });
+    return out;
+  }
+  function updateAccessBadge() {
+    var u = unlocked();
+    var labels = PRIVATE.filter(function (p) { return u[p.key]; }).map(function (p) { return p.label; });
+    var el = document.getElementById("lamia-access-level");
+    if (el) el.textContent = labels.length ? "Público + " + labels.join(", ") : "Público";
+  }
+  updateAccessBadge();
+
+  // colapsar/expandir menus laterais (persistido)
+  function setupToggle(id, cls, key) {
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    if (localStorage.getItem(key) === "1") document.body.classList.add(cls);
+    btn.addEventListener("click", function () {
+      document.body.classList.toggle(cls);
+      localStorage.setItem(key, document.body.classList.contains(cls) ? "1" : "0");
+    });
+  }
+  setupToggle("lamia-ft-toggle", "ft-collapsed", "lamia_ft");
+  setupToggle("lamia-rs-toggle", "rs-collapsed", "lamia_rs");
+
+  var overlay = document.getElementById("lamia-auth-overlay");
+  var errEl = document.getElementById("lamia-auth-err");
+  var projEl = document.getElementById("lamia-auth-proj");
+  var pwEl = document.getElementById("lamia-auth-pw");
+  var keyEl = document.getElementById("lamia-auth-key");
+  var nextEl = document.getElementById("lamia-auth-next");
+
+  function open(proj, next) {
+    projEl.textContent = proj.label;
+    keyEl.value = proj.key;
+    nextEl.value = next;
+    errEl.hidden = true;
+    pwEl.value = "";
+    document.body.classList.add("lamia-auth-open");
+    if (window.lucide && lucide.createIcons) try { lucide.createIcons(); } catch (e) {}
+    setTimeout(function () { pwEl.focus(); }, 40);
+  }
+  function close() { document.body.classList.remove("lamia-auth-open"); }
+
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var href = a.getAttribute("href");
+    if (!href || href.charAt(0) !== "/") return; // só links internos absolutos
+    var proj = projForPath(href);
+    if (!proj) return;               // público → navegação normal
+    if (unlocked()[proj.key]) return; // já desbloqueado → navegação normal
+    e.preventDefault();
+    open(proj, href);
+  }, true);
+
+  document.getElementById("lamia-auth-cancel").addEventListener("click", close);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+
+  document.getElementById("lamia-auth-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = new URLSearchParams();
+    body.set("project", keyEl.value);
+    body.set("password", pwEl.value);
+    body.set("next", nextEl.value);
+    fetch("/api/unlock", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+    })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (j) {
+        if (j && j.ok) { window.location.href = nextEl.value || "/"; }
+        else { errEl.textContent = (j && j.error) || "Senha incorreta."; errEl.hidden = false; pwEl.value = ""; pwEl.focus(); }
+      })
+      .catch(function () { errEl.textContent = "Erro de rede. Tente de novo."; errEl.hidden = false; });
+  });
+
+  // Acesso direto a uma URL privada foi redirecionado para a home com ?unlock=…
+  // → abre o MESMO modal aqui, sobre a home borrada (sem página de prompt separada).
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var key = params.get("unlock");
+    if (!key) return;
+    var proj = null;
+    for (var i = 0; i < PRIVATE.length; i++) if (PRIVATE[i].key === key) proj = PRIVATE[i];
+    if (!proj) return;
+    var next = params.get("next") || "/";
+    history.replaceState(null, "", location.pathname);
+    if (!/^\//.test(next) || /^\/\//.test(next)) next = "/";
+    open(proj, next);
+  })();
+})();
+</script>

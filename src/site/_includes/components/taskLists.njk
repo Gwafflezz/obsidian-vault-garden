@@ -1,0 +1,142 @@
+{# Converte QUALQUER tabela Dataview de tarefas (em qualquer dashboard) na
+   renderização estilo TaskNotes. Enriquece com o frontmatter publicado via
+   /taskmeta.json (gerado no build a partir de src/site/notes — automático a
+   cada deploy). Uma tabela é "de tarefas" se o cabeçalho for Task/Tarefa ou
+   se a maioria das linhas apontar para notas de tarefa (oráculo taskmeta). #}
+<script>
+window.__TASKMETA__ = {{ taskmeta | safe }};
+(function () {
+  var META = window.__TASKMETA__ || {};
+  var MONTHS_FULL = { January:"janeiro",February:"fevereiro",March:"março",April:"abril",May:"maio",June:"junho",July:"julho",August:"agosto",September:"setembro",October:"outubro",November:"novembro",December:"dezembro" };
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var DAYS = { SU:"Sunday",MO:"Monday",TU:"Tuesday",WE:"Wednesday",TH:"Thursday",FR:"Friday",SA:"Saturday" };
+
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+  function localizeFull(s){ if(!s) return ""; s = s.trim(); if(s === "-" || s === "\\-" || s === "—") return ""; for(var en in MONTHS_FULL) if(MONTHS_FULL.hasOwnProperty(en)) s = s.replace(en, MONTHS_FULL[en]); return s; }
+  function cleanName(raw){ var s = (raw||"").trim().replace(/\.md$/i,""); s = s.replace(/^\d{4}[-_]\d{2}[-_]\d{2}[-_]/,""); s = s.replace(/^(TASK|GES|DOC|REL|TEC|ALIN|DASH)[-_]/i,""); s = s.replace(/^#\d+[-_]/,""); s = s.replace(/^(TASK|GES|DOC|REL|TEC|ALIN|DASH)[-_]/i,""); return s || raw; }
+
+  // datas curtas estilo TaskNotes: date-only não sofre shift de fuso; datetime é local
+  function fmtShort(v){
+    if(!v) return null; v = String(v).trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)){ var p = v.split("-"); return MON[(+p[1])-1] + " " + (+p[2]); }
+    var d = new Date(v); if(isNaN(d.getTime())) return v;
+    var s = MON[d.getMonth()] + " " + d.getDate();
+    if(d.getHours() || d.getMinutes()) s += " " + d.getHours() + ":" + pad(d.getMinutes());
+    return s;
+  }
+  function isPast(v){ if(!v) return false; v = String(v).trim(); var d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + "T23:59:59") : new Date(v); return d.getTime() < Date.now(); }
+  function humanRRule(r){
+    r = String(r); var freq = (r.match(/FREQ=([A-Z]+)/)||[])[1]; if(!freq) return null;
+    var interval = +((r.match(/INTERVAL=(\d+)/)||[])[1] || 1);
+    var byday = (r.match(/BYDAY=([A-Z,]+)/)||[])[1];
+    var unit = { DAILY:"day",WEEKLY:"week",MONTHLY:"month",YEARLY:"year" }[freq] || freq.toLowerCase();
+    var base = interval > 1 ? ("every " + interval + " " + unit + "s") : ("every " + unit);
+    if(byday){ var days = byday.split(",").map(function(c){ return DAYS[c] || c; }); base += " on " + days.join(", "); }
+    return base;
+  }
+  function priorityClass(p){ p = (p||"").toLowerCase(); return p === "high" ? "high" : (p === "low" ? "low" : "normal"); }
+  function subline(m, done){
+    var parts = [];
+    if(m.due){ var a = "Due: " + fmtShort(m.due); if(!done && isPast(m.due)) a += " (overdue)"; parts.push(a); }
+    if(m.scheduled){ var b = "Scheduled: " + fmtShort(m.scheduled); if(!done && isPast(m.scheduled)) b += " (past)"; parts.push(b); }
+    if(m.recurrence){ var h = humanRRule(m.recurrence); if(h) parts.push("Recurring: " + h); }
+    return parts.join("  ");
+  }
+  function metaFor(raw, href){
+    var key = (raw||"").trim();
+    if(META[key]) return META[key];
+    if(href){ var b = decodeURIComponent(href).replace(/\/+$/,"").split("/").pop(); if(META[b]) return META[b]; }
+    return null;
+  }
+
+  function isTaskTable(table){
+    var ths = table.querySelectorAll("th");
+    if(!ths.length) return false;
+    var h0 = ths[0].textContent.trim().toLowerCase();
+    if(/^(task|tarefa)\b/.test(h0)) return true;
+    var rows = table.querySelectorAll("tbody tr"); if(!rows.length) return false;
+    var hit = 0, tot = 0;
+    for(var i = 0; i < rows.length; i++){
+      var a = rows[i].querySelector("td a"); if(!a) continue; tot++;
+      var t = a.textContent.trim();
+      if(META[t] || /_TASK_/i.test(t) || metaFor(t, a.getAttribute("href"))) hit++;
+    }
+    return tot > 0 && hit / tot >= 0.5;
+  }
+
+  function transform(table){
+    var ths = table.querySelectorAll("th");
+    var dateHeader = ths[1] ? ths[1].textContent.trim() : "";
+    var callout = table.closest(".callout");
+    var type = callout ? callout.getAttribute("data-callout") : "";
+    var tableDone = type === "success" || /conclu/i.test(dateHeader);
+
+    var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr"));
+    var list = document.createElement("div");
+    list.className = "tn-list";
+
+    var head = document.createElement("div");
+    head.className = "tn-head";
+    var hTask = document.createElement("span"); hTask.className = "tn-head-task"; hTask.textContent = (ths[0] ? ths[0].textContent.trim() : "Task") + " (" + rows.length + ")";
+    var hDate = document.createElement("span"); hDate.className = "tn-head-date"; hDate.textContent = dateHeader;
+    head.appendChild(hTask); head.appendChild(hDate);
+    list.appendChild(head);
+
+    rows.forEach(function(tr){
+      var cells = tr.querySelectorAll("td"); if(!cells.length) return;
+      var link = cells[0].querySelector("a");
+      var href = link ? link.getAttribute("href") : null;
+      var raw = link ? link.textContent : cells[0].textContent;
+      var m = metaFor(raw, href);
+      var done = tableDone || (m && m.status === "done");
+      var name = (m && m.title) ? m.title : cleanName(raw);
+      var dateTxt = cells[1] ? localizeFull(cells[1].textContent) : "";
+
+      var item = document.createElement(href ? "a" : "div");
+      item.className = "tn-item" + (done ? " done" : "");
+      if(href) item.setAttribute("href", href);
+
+      var check = document.createElement("span");
+      check.className = "tn-check" + (done ? " done" : "");
+      check.setAttribute("aria-hidden", "true");
+      item.appendChild(check);
+
+      var dot = document.createElement("span");
+      dot.className = "tn-dot " + (m ? priorityClass(m.priority) : "unknown");
+      dot.setAttribute("aria-hidden", "true");
+      item.appendChild(dot);
+
+      var body = document.createElement("span");
+      body.className = "tn-body";
+      var title = document.createElement("span");
+      title.className = "tn-title" + (done ? " done" : "");
+      title.textContent = name; title.setAttribute("title", name);
+      body.appendChild(title);
+      if(m){
+        var sub = subline(m, done);
+        if(sub){ var meta = document.createElement("span"); meta.className = "tn-meta"; meta.textContent = sub; body.appendChild(meta); }
+      }
+      item.appendChild(body);
+
+      var date = document.createElement("span");
+      date.className = "tn-date"; date.textContent = dateTxt;
+      item.appendChild(date);
+
+      list.appendChild(item);
+    });
+
+    table.parentNode.replaceChild(list, table);
+  }
+
+  function run(){
+    var tables = document.querySelectorAll("table");
+    for(var i = 0; i < tables.length; i++){
+      try { if(isTaskTable(tables[i])) transform(tables[i]); } catch(e){ if(window.console) console.warn("tn transform", e); }
+    }
+  }
+  // META vem embutido no build (window.__TASKMETA__): transform SÍNCRONO, sem
+  // fetch e sem flash — o script está no fim do <body>, tabelas já parseadas.
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
+  else run();
+})();
+</script>

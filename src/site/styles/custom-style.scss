@@ -1,0 +1,610 @@
+@import "multi-column";
+@import "layout_fixes";
+
+/* Plano de fundo = AnuPpuccin Style Settings (imagem + brilho), acompanha a vault.
+   O overlay escuro usa --anp-custom-bg-brightness-* (mesmo brilho do Obsidian):
+   brilho 0.4 => overlay preto 60%. Segue a config exportada no republish. */
+/* Densidade padrão = aparência do zoom 80%: rem encolhe via root font-size;
+   valores px (fonte do conteúdo, larguras) são reduzidos a 80% manualmente. */
+html {
+    font-size: 80% !important;
+}
+html, body {
+    background-color: var(--background-primary, #1e1e2e) !important;
+    --dg-content-font-size: 12px; /* 15px × 0.8 */
+    /* Teto em telas largas; a reserva contra os painéis pinados é aplicada na
+       media query >=1100px (aqui quebraria telas estreitas, sem sidebars). */
+    --dg-content-max-width: 1200px;
+    --dg-filetree-width: 300px;
+    --dg-sidebar-max-width: 300px;
+    --dg-graph-width: 250px; /* cabe na sidebar de 300px (− gutter 28px − padding 20px) */
+    --callout-min-width: 160px !important; /* 4 cards de área lado a lado numa linha */
+    background-image:
+        linear-gradient(rgba(0, 0, 0, calc(1 - var(--anp-custom-bg-brightness-dark, 0.2))),
+                        rgba(0, 0, 0, calc(1 - var(--anp-custom-bg-brightness-dark, 0.2)))),
+        var(--anp-background-image-dark, var(--anp-background-image-light, none));
+    background-attachment: fixed;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+body.theme-light {
+    background-image:
+        linear-gradient(rgba(0, 0, 0, calc(1 - var(--anp-custom-bg-brightness-light, 0.35))),
+                        rgba(0, 0, 0, calc(1 - var(--anp-custom-bg-brightness-light, 0.35)))),
+        var(--anp-background-image-light, var(--anp-background-image-dark, none));
+}
+
+/* Ensure content is readable over the background */
+.content {
+    background-color: rgba(var(--background-primary-rgb), 0.85); /* Fallback or variable usage */
+    backdrop-filter: blur(2px); /* Modern glassmorphism effect */
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+/* Make the main container transparent to show the body background if needed */
+.markdown-preview-view {
+   background-color: transparent !important;
+}
+
+/* Force Mermaid background to be transparent */
+.mermaid svg {
+    background-color: transparent !important;
+}
+
+/* Grafo segue o accent do tema Obsidian (AnuPpuccin não define --graph-*) */
+body {
+    --graph-main: var(--interactive-accent, #81c8be);
+    --graph-muted: var(--background-modifier-border, #51576d);
+}
+
+/* ── Frosted glass (translucência estilo Obsidian) no chrome do site ── */
+/* botão de pesquisa na árvore */
+.search-button {
+    background: rgba(var(--background-primary-rgb, 30, 30, 46), 0.28) !important;
+    backdrop-filter: blur(12px) saturate(1.3);
+    -webkit-backdrop-filter: blur(12px) saturate(1.3);
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+/* modal de pesquisa: backdrop borrado + caixa/paineis frosted */
+.search-container { background: rgba(17, 17, 27, 0.3) !important; backdrop-filter: blur(4px); }
+.search-box,
+.search-results-panel,
+.search-preview-panel,
+#globalsearch .search-box {
+    background: rgba(var(--background-primary-rgb, 30, 30, 46), 0.42) !important;
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+/* grafo (mapa) frosted — o container é vidro e o canvas #link-graph fica
+   transparente (senão seu --background-secondary sólido cobre o vidro) */
+#graph-component,
+.graph {
+    background: rgba(var(--background-primary-rgb, 30, 30, 46), 0.22) !important;
+    backdrop-filter: blur(14px) saturate(1.3);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+#link-graph,
+#full-graph-container {
+    background-color: transparent !important;
+}
+/* painel de controle do grafo (Depth + slider) — semi-transparente/frosted */
+#graph-controls {
+    background-color: rgba(var(--background-primary-rgb, 30, 30, 46), 0.32) !important;
+    backdrop-filter: blur(12px) saturate(1.3);
+    -webkit-backdrop-filter: blur(12px) saturate(1.3);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Transparent File Tree */
+.filetree-sidebar, 
+.filetree-wrapper,
+.sidebar {
+    background-color: transparent !important;
+}
+.filetree-sidebar {
+    padding-left: 28px !important; /* Gutter reserved for left toggle button */
+}
+.sidebar {
+    padding-right: 28px !important; /* Gutter reserved for right toggle button */
+}
+
+/* Ensure sub-elements don't have blocking backgrounds */
+.filetree-sidebar .folder,
+.filetree-sidebar .filelist,
+.filetree-sidebar .notelink {
+    background-color: transparent !important;
+}
+
+/* ── Callouts no estilo Obsidian/AnuPpuccin: cor por tipo (tint + título/ícone) ── */
+.callout {
+    --cc: 137, 180, 250; /* azul (note/info) por padrão */
+    border-radius: 4px !important;
+    border: 1px solid rgba(var(--cc), 0.30) !important;
+    background-color: rgba(var(--cc), 0.07) !important;
+    padding: 0 !important;
+    overflow: hidden;
+}
+.callout > .callout-title {
+    color: rgb(var(--cc)) !important;
+    background-color: transparent; /* sem faixa no título, como no Obsidian */
+    font-weight: 600;
+    padding: 8px 12px;
+    margin: 0;
+}
+.callout > .callout-title .callout-icon svg,
+.callout > .callout-title .callout-icon .svg-icon {
+    width: 16px;
+    height: 16px; /* lucide vem com 24px intrínsecos; Obsidian usa 16px */
+}
+.callout > .callout-title .callout-title-inner { color: rgb(var(--cc)) !important; }
+.callout > .callout-title .callout-icon svg,
+.callout > .callout-title svg { color: rgb(var(--cc)) !important; stroke: rgb(var(--cc)) !important; }
+.callout > .callout-content { padding: 6px 12px 10px; overflow-x: auto; }
+/* tabelas largas rolam na horizontal em vez de estourar/cortar no callout */
+.callout table,
+.callout .table-view-table { white-space: nowrap; }
+.markdown-rendered .table-wrapper,
+.markdown-rendered .block-language-dataview,
+.markdown-rendered .block-language-dataviewjs {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+.callout[data-callout="note"], .callout[data-callout="info"], .callout[data-callout="todo"] { --cc: 137, 180, 250; }
+.callout[data-callout="tip"], .callout[data-callout="hint"], .callout[data-callout="success"], .callout[data-callout="done"], .callout[data-callout="check"] { --cc: 166, 209, 137; }
+.callout[data-callout="abstract"], .callout[data-callout="summary"], .callout[data-callout="tldr"] { --cc: 129, 200, 190; }
+.callout[data-callout="question"], .callout[data-callout="help"], .callout[data-callout="faq"], .callout[data-callout="warning"], .callout[data-callout="caution"], .callout[data-callout="attention"] { --cc: 229, 200, 144; }
+.callout[data-callout="danger"], .callout[data-callout="error"], .callout[data-callout="bug"], .callout[data-callout="failure"], .callout[data-callout="fail"], .callout[data-callout="missing"], .callout[data-callout="important"] { --cc: 231, 130, 132; }
+.callout[data-callout="example"], .callout[data-callout="quote"], .callout[data-callout="cite"], .callout[data-callout="stack"] { --cc: 202, 158, 230; }
+
+/* ── Callouts em coluna (multi-column) — painel frosted ──────────────
+   O wrapper [!multi-column] é só layout: sem painel/borda próprios. Os
+   callouts-coluna dentro dele (aninhados num callout principal ou soltos)
+   ganham o mesmo vidro semi-transparente dos outros elementos. */
+.callout[data-callout="multi-column"] {
+    background-color: transparent !important;
+    border: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+.callout[data-callout="multi-column"] > .callout-content > .callout {
+    background-color: rgba(var(--background-primary-rgb, 30, 30, 46), 0.34) !important;
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* Preview no hover (linkPreview): garantir rolagem vertical funcional */
+#tooltip-wrapper {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+}
+#tooltip-wrapper::-webkit-scrollbar { width: 8px; background: transparent; }
+#tooltip-wrapper::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.25); border-radius: 4px; }
+
+/* Barras de rolagem semi-transparentes em TODO o site: página, árvore,
+   backlinks, callouts com overflow — qualquer elemento rolável. */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+*::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+    background: transparent !important;
+}
+*::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+*::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22) !important;
+    border-radius: 4px;
+    border: none;
+}
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.38) !important;
+}
+*::-webkit-scrollbar-corner {
+    background: transparent !important;
+}
+
+/* Pastas de projetos privados: cadeado, mesmo layout de pasta, clique = autenticar */
+.locked-folder .locked-folder-link {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.82;
+    /* alinhar igual às pastas normais: hug à esquerda, ícone + nome */
+    display: inline-flex !important;
+    justify-content: flex-start !important;
+    gap: 4px;
+}
+.locked-folder .foldername { text-align: left; }
+.locked-folder .locked-folder-link:hover {
+    opacity: 1;
+}
+.locked-folder .locked-folder-link [data-lucide="lock"] {
+    width: var(--dg-folder-icon-size, 14px);
+    height: var(--dg-folder-icon-size, 14px);
+    opacity: 0.85;
+}
+
+/* ── Modal de autenticação — herda o tema Obsidian (AnuPpuccin) ── */
+.lamia-auth-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.12);
+}
+body.lamia-auth-open .lamia-auth-overlay { display: flex; }
+/* desfoca a página só 2px — o conteúdo continua CLARAMENTE visível atrás */
+body.lamia-auth-open > *:not(#lamia-auth-overlay):not(script) {
+    filter: blur(2px);
+    pointer-events: none;
+    user-select: none;
+    transition: filter 0.15s ease;
+}
+/* badge de nível de acesso (canto superior direito) */
+.lamia-access-badge {
+    position: fixed;
+    top: 11px;
+    right: 14px;
+    z-index: 50;
+    font-size: 0.72rem;
+    color: var(--text-muted, #a6adc8);
+    background: rgba(var(--background-primary-rgb, 30, 30, 46), 0.72);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--background-modifier-border, #313244);
+    border-radius: 999px;
+    padding: 3px 11px;
+    pointer-events: none;
+    line-height: 1.4;
+}
+.lamia-access-badge #lamia-access-level { color: var(--text-accent, #89dceb); font-weight: 600; }
+
+/* ── Colapsar menus laterais (conteúdo acompanha a largura) ── */
+/* Apenas o símbolo flutuante, SEM botão/caixa em volta (estilo Obsidian).
+   appearance:none + background:none matam o chrome nativo do <button>. */
+.dg-sidebar-toggle {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 46;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    margin: 0;
+    cursor: pointer;
+    color: var(--text-muted, #a6adc8);
+    -webkit-appearance: none;
+    appearance: none;
+    background: none !important;
+    border: none !important;
+    border-radius: 0;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    opacity: 0.6;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+    transition: opacity 0.15s ease, color 0.15s ease;
+}
+.dg-sidebar-toggle:hover {
+    /* só o símbolo reage — nada de caixa/frosted */
+    opacity: 1;
+    color: var(--text-accent, #89dceb);
+    background: none !important;
+}
+.dg-sidebar-toggle.ft { left: 8px; }
+.dg-sidebar-toggle.rs { right: 8px; }
+.dg-sidebar-toggle i, .dg-sidebar-toggle svg { width: 21px; height: 21px; stroke-width: 2; }
+body.ft-collapsed .filetree-wrapper,
+body.ft-collapsed .filetree-sidebar { display: none !important; }
+body.rs-collapsed .sidebar { display: none !important; }
+
+/* Conteúdo acompanha a largura ao colapsar (a .content é uma coluna com
+   max-width + margin de centralização; sobrescrevemos ambos). */
+body.ft-collapsed .content {
+    margin-left: 48px !important;
+    max-width: calc(100vw - 48px - var(--dg-sidebar-max-width, 350px) - var(--dg-sidebar-gap, 80px)) !important;
+}
+body.rs-collapsed:not(.ft-collapsed) .content {
+    max-width: calc(100vw - var(--dg-filetree-min-width, 250px) - var(--dg-filetree-gap, 80px) - 48px) !important;
+}
+body.ft-collapsed.rs-collapsed .content {
+    margin-left: 48px !important;
+    max-width: calc(100vw - 96px) !important;
+}
+.lamia-auth-card {
+    width: min(92vw, 360px);
+    /* frosted glass (como os cards da home) */
+    background: rgba(var(--background-primary-rgb, 30, 30, 46), 0.55);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    color: var(--text-normal, #cdd6f4);
+    border: 1px solid var(--background-modifier-border, #313244);
+    border-radius: 14px;
+    padding: 26px 24px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    font-family: var(--font-interface, inherit);
+}
+.lamia-auth-lock {
+    display: flex;
+    justify-content: center;
+    color: var(--text-accent, #89dceb);
+}
+.lamia-auth-lock [data-lucide="lock"] { width: 26px; height: 26px; }
+.lamia-auth-card h2 {
+    font-size: 1.05rem;
+    margin: 0.5rem 0 0.2rem;
+    text-align: center;
+    color: var(--text-normal, #cdd6f4);
+    border: none;
+}
+.lamia-auth-sub {
+    font-size: 0.84rem;
+    color: var(--text-muted, #a6adc8);
+    text-align: center;
+    margin: 0 0 1.1rem;
+}
+.lamia-auth-sub #lamia-auth-proj { color: var(--text-accent, #89dceb); font-weight: 600; }
+.lamia-auth-err {
+    background: var(--background-modifier-error, rgba(243, 139, 168, 0.14));
+    color: var(--text-error, #f38ba8);
+    border: 1px solid var(--text-error, rgba(243, 139, 168, 0.4));
+    border-radius: var(--radius-m, 8px);
+    padding: 0.45rem 0.6rem;
+    font-size: 0.82rem;
+    text-align: center;
+    margin: 0 0 0.85rem;
+}
+.lamia-auth-card label {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted, #a6adc8);
+    margin-bottom: 0.35rem;
+}
+.lamia-auth-card input[type="password"] {
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border-radius: var(--radius-m, 9px);
+    border: 1px solid var(--background-modifier-border, #45475a);
+    background: var(--background-primary, #11111b);
+    color: var(--text-normal, #cdd6f4);
+    font-size: 1rem;
+}
+.lamia-auth-card input[type="password"]:focus {
+    outline: none;
+    border-color: var(--interactive-accent, #89dceb);
+    box-shadow: 0 0 0 3px var(--interactive-accent-hover, rgba(137, 220, 235, 0.25));
+}
+.lamia-auth-actions { display: flex; gap: 0.6rem; margin-top: 1.1rem; }
+.lamia-auth-btn {
+    flex: 1;
+    padding: 0.6rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-m, 9px);
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lamia-auth-btn.primary {
+    background: var(--interactive-accent, #89dceb);
+    color: var(--text-on-accent, #11111b);
+}
+.lamia-auth-btn.primary:hover { background: var(--interactive-accent-hover, #74c7ec); }
+.lamia-auth-btn.ghost {
+    background: transparent;
+    color: var(--text-muted, #a6adc8);
+    border-color: var(--background-modifier-border, #45475a);
+}
+.lamia-auth-btn.ghost:hover { color: var(--text-normal, #cdd6f4); }
+
+/* ─────────────────────────────────────────────────────────────
+   Listas de tarefa estilo TaskNotes (transforma as tabelas
+   Dataview exportadas: Task | Due Date  e  Task | Concluída).
+   A transformação em JS troca o <table> por .tn-list.
+   ───────────────────────────────────────────────────────────── */
+.tn-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 2px 0 4px;
+    font-size: 0.92rem;
+}
+.tn-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 2px 7px;
+    margin-bottom: 3px;
+    border-bottom: 1px solid var(--background-modifier-border, #45475a);
+    color: var(--text-muted, #a6adc8);
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+.tn-head-date { flex: 0 0 auto; }
+
+.tn-item {
+    display: flex;
+    align-items: flex-start;   /* topo: alinha check/dot/data com a 1ª linha */
+    gap: 8px;
+    padding: 6px 4px;
+    border-bottom: 1px solid rgba(var(--background-primary-rgb, 30, 30, 46), 0.35);
+    color: var(--text-normal, #cdd6f4);
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background 0.12s ease;
+}
+.tn-item:last-child { border-bottom: none; }
+.tn-item:hover {
+    background: rgba(var(--mono-rgb-100, 255, 255, 255), 0.05);
+    text-decoration: none;
+}
+
+/* checkbox circular — vazio (aberto) / verde com check (concluído) */
+.tn-check {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    margin-top: 1px;
+    border-radius: 50%;
+    border: 1.6px solid var(--text-faint, #6c7086);
+    position: relative;
+    box-sizing: border-box;
+}
+.tn-check.done {
+    /* bola verde sólida, sem check dentro */
+    background: var(--color-green, #a6e3a1);
+    border-color: var(--color-green, #a6e3a1);
+}
+
+/* ponto de prioridade (high=vermelho, normal=amarelo, low=azul) */
+.tn-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--text-faint, #6c7086);
+}
+.tn-dot.high { background: var(--color-red, #f38ba8); }
+.tn-dot.normal { background: var(--color-yellow, #f9e2af); }
+.tn-dot.low { background: var(--color-blue, #89b4fa); }
+.tn-dot.unknown { background: transparent; }
+
+/* corpo: título + sub-linha empilhados */
+.tn-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 1px;
+}
+.tn-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-normal, #cdd6f4);
+    line-height: 1.35;
+}
+.tn-title.done {
+    text-decoration: line-through;
+    color: var(--text-muted, #a6adc8);
+}
+.tn-meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.74rem;
+    line-height: 1.3;
+    color: var(--text-muted, #a6adc8);
+    opacity: 0.85;
+}
+
+.tn-date {
+    flex: 0 0 auto;
+    margin-top: 1px;
+    margin-left: auto;
+    padding-left: 10px;
+    color: var(--text-muted, #a6adc8);
+    font-size: 0.82rem;
+    white-space: nowrap;
+    text-align: right;
+}
+
+/* Manter a barra lateral direita fixa à direita em telas >= 1100px (evita descer para o rodapé em 1400px).
+   top segue --dg-sidebar-top (75px, como o template): alinha com o conteúdo e
+   não colide com a badge de nível de acesso (fixa em top: 11px). */
+@media (min-width: 1100px) {
+    /* Conteúdo o mais largo possível entre os painéis pinados: a reserva de
+       52px vira ~26px de respiro de cada lado (metade do anterior). */
+    html, body {
+        --dg-content-max-width: min(1200px, calc(100vw - var(--dg-filetree-width, 300px) - var(--dg-sidebar-max-width, 300px) - 52px));
+    }
+    .sidebar {
+        position: fixed !important;
+        right: 0 !important;
+        top: var(--dg-sidebar-top, 75px) !important;
+        bottom: 0 !important;
+        left: auto !important;
+        transform: none !important;
+        margin-top: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        width: var(--dg-sidebar-max-width, 300px) !important;
+        border-top: none !important;
+        height: calc(100% - var(--dg-sidebar-top, 75px)) !important;
+    }
+    /* Painel direito sem scroll externo: o container ocupa a altura toda e
+       não rola; o grafo fica fixo no topo; TOC e backlinks dividem o espaço
+       restante, cada um com seu próprio scroll interno (o TOC não cresce além
+       do conteúdo; os backlinks preenchem o que sobrar — sem vazio embaixo). */
+    .sidebar-container {
+        flex-direction: column !important;
+        height: 100% !important;
+        overflow: hidden !important;
+        padding-bottom: 14px;
+    }
+    .sidebar-container .graph {
+        flex: 0 0 auto;
+    }
+    .sidebar-container > .toc {
+        flex: 0 0 auto; /* altura natural (basis auto encolhia o TOC à toa) */
+        max-height: 35%; /* TOCs longos param aqui e o scroll interno assume */
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .sidebar-container .toc-container {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        max-height: none !important;
+    }
+    .sidebar-container > .backlinks {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .sidebar-container .backlink-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        max-height: none !important;
+    }
+    /* Gaps simétricos: a árvore cola na borda esquerda com largura exata e o
+       conteúdo centraliza por margin:auto. Como os dois painéis têm a MESMA
+       largura (300px) e o padding do body é simétrico, o centro do body é o
+       centro do vão entre eles — e auto usa a largura útil (sem scrollbar),
+       coisa que 100vw não faz (fórmulas com 100vw jogavam a diferença da
+       barra de rolagem toda no lado esquerdo). */
+    .filetree-wrapper {
+        width: var(--dg-filetree-width, 300px) !important;
+        min-width: var(--dg-filetree-width, 300px) !important;
+        justify-content: flex-start !important;
+    }
+    .content {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+}
+
+
+
